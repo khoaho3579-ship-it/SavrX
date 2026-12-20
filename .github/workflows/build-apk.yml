@@ -16,13 +16,23 @@ jobs:
           if [ -f settings.gradle.kts ]; then
             echo "PROJECT_DIR=$GITHUB_WORKSPACE" >> "$GITHUB_ENV"
           else
-            Z=$(ls *.zip 2>/dev/null | head -n1)
-            if [ -z "$Z" ]; then echo "Khong thay file zip"; exit 1; fi
-            mkdir -p _proj
-            unzip -o "$Z" -d _proj
-            S=$(find _proj -name settings.gradle.kts | head -n1)
-            if [ -z "$S" ]; then echo "Khong thay settings.gradle.kts trong zip"; exit 1; fi
-            echo "PROJECT_DIR=$GITHUB_WORKSPACE/$(dirname "$S")" >> "$GITHUB_ENV"
+            FOUND=""
+            for Z in *.zip; do
+              [ -f "$Z" ] || continue
+              N=$(basename "$Z" .zip)
+              mkdir -p "_proj/$N"
+              unzip -o -q "$Z" -d "_proj/$N" || continue
+              S=$(find "_proj/$N" -name settings.gradle.kts | head -n1)
+              if [ -n "$S" ]; then
+                echo "Dung file zip: $Z"
+                FOUND="$GITHUB_WORKSPACE/$(dirname "$S")"
+                break
+              else
+                echo "Bo qua $Z (khong co settings.gradle.kts)"
+              fi
+            done
+            if [ -z "$FOUND" ]; then echo "Khong zip nao chua du an Gradle"; exit 1; fi
+            echo "PROJECT_DIR=$FOUND" >> "$GITHUB_ENV"
           fi
 
       - uses: actions/setup-java@v4
