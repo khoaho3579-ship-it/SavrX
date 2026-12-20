@@ -14,14 +14,15 @@ jobs:
       - name: Tim thu muc du an
         run: |
           if [ -f settings.gradle.kts ]; then
-            echo "PROJECT_DIR=." >> "$GITHUB_ENV"
+            echo "PROJECT_DIR=$GITHUB_WORKSPACE" >> "$GITHUB_ENV"
           else
             Z=$(ls *.zip 2>/dev/null | head -n1)
             if [ -z "$Z" ]; then echo "Khong thay file zip"; exit 1; fi
             mkdir -p _proj
             unzip -o "$Z" -d _proj
-            D=$(dirname "$(find _proj -name settings.gradle.kts | head -n1)")
-            echo "PROJECT_DIR=$D" >> "$GITHUB_ENV"
+            S=$(find _proj -name settings.gradle.kts | head -n1)
+            if [ -z "$S" ]; then echo "Khong thay settings.gradle.kts trong zip"; exit 1; fi
+            echo "PROJECT_DIR=$GITHUB_WORKSPACE/$(dirname "$S")" >> "$GITHUB_ENV"
           fi
 
       - uses: actions/setup-java@v4
@@ -34,10 +35,15 @@ jobs:
           gradle-version: 8.10.2
 
       - name: Build debug APK
-        working-directory: ${{ env.PROJECT_DIR }}
-        run: gradle assembleDebug --stacktrace
+        run: |
+          echo "Dang build trong: $PROJECT_DIR"
+          ls "$PROJECT_DIR"
+          cd "$PROJECT_DIR"
+          gradle assembleDebug --stacktrace
+          mkdir -p "$GITHUB_WORKSPACE/out"
+          cp app/build/outputs/apk/debug/app-debug.apk "$GITHUB_WORKSPACE/out/"
 
       - uses: actions/upload-artifact@v4
         with:
           name: SavrX-debug-apk
-          path: ${{ env.PROJECT_DIR }}/app/build/outputs/apk/debug/app-debug.apk
+          path: out/app-debug.apk
